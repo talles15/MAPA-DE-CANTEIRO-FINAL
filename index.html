@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapeamento de Canteiros</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qr-scanner/1.4.2/qr-scanner.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(45deg, #2E8B57, #228B22);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .main-menu {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .menu-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .menu-btn {
+            padding: 20px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .menu-btn-primary {
+            background: linear-gradient(45deg, #2E8B57, #228B22);
+            color: white;
+        }
+        
+        .menu-btn-secondary {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+        }
+        
+        .menu-btn-info {
+            background: linear-gradient(45deg, #2196F3, #1976D2);
+            color: white;
+        }
+        
+        .menu-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+        
+        .saved-canteiros {
+            margin-top: 20px;
+        }
+        
+        .canteiro-item {
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+        
+        .canteiro-item:hover {
+            border-color: #2E8B57;
+            box-shadow: 0 2px 8px rgba(46, 139, 87, 0.1);
+        }
+        
+        .canteiro-info-item {
+            flex: 1;
+        }
+        
+        .canteiro-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .setup-panel {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+            display: none;
+        }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .form-group label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #495057;
+        }
+        
+        .form-group input,
+        .form-group select {
+            padding: 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #2E8B57;
+            box-shadow: 0 0 0 3px rgba(46, 139, 87, 0.1);
+        }
+        
+        .lado-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .lado-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #dee2e6;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+        
+        .lado-btn.active {
+            background: #2E8B57;
+            color: white;
+            border-color: #2E8B57;
+        }
+        
+        .scanning-panel {
+            padding: 30px;
+            text-align: center;
+            display: none;
+        }
+        
+        .camera-container {
+            position: relative;
+            max-width: 400px;
+            margin: 0 auto;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        #qr-video {
+            width: 100%;
+            height: 300px;
+            object-fit: cover;
+        }
+        
+        .scanning-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 200px;
+            height: 200px;
+            border: 3px solid #2E8B57;
+            border-radius: 10px;
+            box-shadow: inset 0 0 0 2px white;
+        }
+        
+        .scan-info {
+            margin: 20px 0;
+            padding: 15px;
+            background: #e8f5e8;
+            border-radius: 8px;
+            border-left: 4px solid #2E8B57;
+        }
+        
+        .manual-entry-panel {
+            padding: 30px;
+            background: #f8f9fa;
+            display: none;
+        }
+        
+        .manual-form {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .btn-small {
+            padding: 8px 15px;
+            font-size: 14px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #2E8B57, #228B22);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(46, 139, 87, 0.3);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .map-panel {
+            padding: 30px;
+            display: none;
+        }
+        
+        .canteiro-info {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .canteiro-info h3 {
+            color: #2E8B57;
+            margin-bottom: 10px;
+        }
+        
+        .map-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .map-table th,
+        .map-table td {
+            border: 1px solid #dee2e6;
+            padding: 12px;
+            text-align: center;
+        }
+        
+        .map-table th {
+            background: linear-gradient(45deg, #2E8B57, #228B22);
+            color: white;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .map-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+        
+        .map-table tr:hover {
+            background: #e8f5e8;
+        }
+        
+        .sample-cell {
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            min-height: 50px;
+        }
+        
+        .sample-cell:hover {
+            background: #d4edda !important;
+        }
+        
+        .sample-cell.editing {
+            background: #fff3cd !important;
+        }
+        
+        .sample-cell.empty {
+            background: #f8f9fa;
+            color: #6c757d;
+            font-style: italic;
+        }
+        
+        .sample-info {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        
+        .status-bar {
+            background: #2E8B57;
+            color: white;
+            padding: 10px 20px;
+            text-align: center;
+            font-weight: 600;
+        }
+        
+        .progress-info {
+            margin: 15px 0;
+            padding: 10px;
+            background: #e3f2fd;
+            border-radius: 5px;
+            text-align: center;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+        
+        .modal-content {
+            background-color: white;
+            margin: 15% auto;
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+        }
+        
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .close:hover {
+            color: black;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn {
+                width: 100%;
+                max-width: 300px;
+            }
+            
+            .menu-buttons {
+                grid-template-columns: 1fr;
+            }
+            
+            .canteiro-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            .canteiro-actions {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌱 Sistema de Mapeamento de Canteiros</h1>
+            <p>Controle de plantio de testes com QR Code</p>
+        </div>
+        
+        <!-- Menu Principal -->
+        <div id="main-menu" class="main-menu">
+            <div class="menu-buttons">
+                <button class="menu-btn menu-btn-primary" onclick="novoCanteiro()">
+                    <span style="font-size: 2rem;">🆕</span>
+                    <span>Novo Canteiro</span>
+                </button>
+                
+                <button class="menu-btn menu-btn-secondary" onclick="mostrarCanteirosSalvos()">
+                    <span style="font-size: 2rem;">📂</span>
+                    <span>Canteiros Salvos</span>
+                </button>
+                
+                <button class="menu-btn menu-btn-info" onclick="importarDados()">
+                    <span style="font-size: 2rem;">📥</span>
+                    <span>Importar Dados</span>
+                </button>
+            </div>
+            
+            <div id="saved-canteiros-list" class="saved-canteiros" style="display: none;">
+                <h3>📋 Canteiros Salvos:</h3>
+                <div id="canteiros-container"></div>
+            </div>
+        </div>
+        
+        <!-- Painel de Configuração -->
+        <div id="setup-panel" class="setup-panel">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="canteiro-num">Número do Canteiro</label>
+                    <input type="text" id="canteiro-num" placeholder="Ex: C001" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="data-plantio">Data do Plantio</label>
+                    <input type="date" id="data-plantio" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="tipo-teste">Tipo de Teste</label>
+                    <select id="tipo-teste" required>
+                        <option value="">Selecione...</option>
+                        <option value="GA">GA - Germinação</option>
+                        <option value="EA48">EA48 - Envelhecimento 48h</option>
+                        <option value="EA72">EA72 - Envelhecimento 72h</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Lado do Canteiro para Iniciar</label>
+                    <div class="lado-buttons">
+                        <button class="lado-btn" data-lado="esquerdo">⬅️ Esquerdo</button>
+                        <button class="lado-btn active" data-lado="direito">Direito ➡️</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="buttons">
+                <button class="btn btn-primary" onclick="iniciarScan()">📱 Leitura QR</button>
+                <button class="btn btn-secondary" onclick="mostrarEntradaManual()">✏️ Entrada Manual</button>
+                <button class="btn btn-info" onclick="voltarMenu()">🏠 Menu</button>
+            </div>
+        </div>
+        
+        <!-- Painel de Leitura QR -->
+        <div id="scanning-panel" class="scanning-panel">
+            <div class="status-bar">
+                <span id="scan-status">Preparando câmera...</span>
+            </div>
+            
+            <div class="camera-container">
+                <video id="qr-video"></video>
+                <div class="scanning-overlay"></div>
+            </div>
+            
+            <div class="progress-info">
+                <strong>Amostras Lidas: <span id="sample-count">0</span>/90</strong>
+                <br>
+                <small>Lado atual: <span id="current-side">Direito</span></small>
+            </div>
+            
+            <div class="scan-info">
+                <p><strong>📋 Como usar:</strong></p>
+                <p>1. Posicione o QR code dentro do quadrado verde</p>
+                <p>2. O código será lido automaticamente</p>
+                <p>3. A amostra será adicionada na sequência</p>
+                <p><small>💡 Capacidade: 90 amostras (45 por lado)</small></p>
+            </div>
+            
+            <div class="buttons">
+                <button class="btn btn-secondary" onclick="trocarLado()">🔄 Trocar Lado</button>
+                <button class="btn btn-primary" onclick="finalizarScan()">✅ Finalizar</button>
+                <button class="btn btn-danger" onclick="pararScan()">❌ Parar</button>
+            </div>
+        </div>
+        
+        <!-- Painel de Entrada Manual -->
+        <div id="manual-entry-panel" class="manual-entry-panel">
+            <div class="manual-form">
+                <h3 style="text-align: center; margin-bottom: 20px; color: #2E8B57;">📝 Entrada Manual de Amostra</h3>
+                
+                <div class="form-group">
+                    <label for="manual-codigo">Código da Amostra</label>
+                    <input type="text" id="manual-codigo" placeholder="Ex: 31033">
+                </div>
+                
+                <div class="form-group">
+                    <label for="manual-tipo-remessa">Tipo da Remessa</label>
+                    <select id="manual-tipo-remessa">
+                        <option value="">Selecione...</option>
+                        <option value="Beneficiamento">Beneficiamento</option>
+                        <option value="Tolling">Tolling</option>
+                        <option value="Teste">Teste</option>
+                        <option value="Reclamação">Reclamação</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="manual-lado">Lado do Canteiro</label>
+                    <select id="manual-lado">
+                        <option value="direito">Direito</option>
+                        <option value="esquerdo">Esquerdo</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="manual-posicao">Posição no Lado</label>
+                    <input type="number" id="manual-posicao" min="1" placeholder="1, 2, 3...">
+                </div>
+                
+                <div class="buttons">
+                    <button class="btn btn-primary" onclick="adicionarAmostraManual()">➕ Adicionar</button>
+                    <button class="btn btn-secondary" onclick="voltarParaSetup()">⬅️ Voltar</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Painel do Mapa -->
+        <div id="map-panel" class="map-panel">
+            <div class="canteiro-info">
+                <h3 id="canteiro-title">Mapa do Canteiro</h3>
+                <p id="canteiro-details">Detalhes do plantio</p>
+            </div>
+            
+            <table class="map-table" id="mapa-table">
+                <thead>
+                    <tr>
+                        <th>Posição</th>
+                        <th>Lado Esquerdo</th>
+                        <th>Lado Direito</th>
+                    </tr>
+                </thead>
+                <tbody id="mapa-tbody">
+                </tbody>
+            </table>
+            
+            <div class="buttons">
+                <button class="btn btn-primary" onclick="continuarAdicionando()">➕ Continuar Adicionando</button>
+                <button class="btn btn-secondary" onclick="mostrarEntradaManual()">✏️ Entrada Manual</button>
+                <button class="btn btn-warning" onclick="limparCanteiro()">🧹 Limpar Canteiro</button>
+                <button class="btn btn-info" onclick="exportarMapa()">📄 Exportar JSON</button>
+                <button class="btn btn-info" onclick="exportarPDF()">📑 Exportar PDF</button>
+                <button class="btn btn-secondary" onclick="voltarMenu()">🏠 Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="fecharModal()">&times;</span>
+            <h3 id="modal-title">Confirmar Ação</h3>
+            <p id="modal-message">Tem certeza?</p>
+            <div class="buttons">
+                <button class="btn btn-danger" id="modal-confirm">Confirmar</button>
+                <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input oculto para importar arquivos -->
+    <input type="file" id="import-input" accept=".json" style="display: none;" onchange="processarImportacao(event)">
+
+    <script>
+        let scanner = null;
+        let amostras = [];
+        let ladoAtual = 'direito';
+        let configuracao = {};
+        let canteiroAtual = null;
+
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('data-plantio').valueAsDate = new Date();
+            carregarCanteirosSalvos();
+            
+            // Gerenciar seleção de lado
+            document.querySelectorAll('.lado-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.lado-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    ladoAtual = this.dataset.lado;
+                });
+            });
+        });
+
+        // ===== GERENCIAMENTO DE DADOS =====
+        function salvarDados() {
+            const dados = {
+                configuracao: configuracao,
+                amostras: amostras,
+                ultimaAtualizacao: new Date().toISOString()
+            };
+            
+            localStorage.setItem(`canteiro_${configuracao.canteiro}`, JSON.stringify(dados));
+            carregarCanteirosSalvos();
+        }
+
+        function carregarDados(canteiro) {
+            const dados = localStorage.getItem(`canteiro_${canteiro}`);
+            if (dados) {
+                const dadosObj = JSON.parse(dados);
+                configuracao = dadosObj.configuracao;
+                amostras = dadosObj.amostras || [];
+                canteiroAtual = canteiro;
+                
+                // Preencher formulário
+                document.getElementById('canteiro-num').value = configuracao.canteiro;
+                document.getElementById('data-plantio').value = configuracao.data;
+                document.getElementById('tipo-teste').value = configuracao.tipoTeste;
+                
+                return true;
+            }
+            return false;
+        }
+
+        function carregarCanteirosSalvos() {
+            const container = document.getElementById('canteiros-container');
+            container.innerHTML = '';
+            
+            let canteirosEncontrados = false;
+            
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith('canteiro_')) {
+                    canteirosEncontrados = true;
+                    const dados = JSON.parse(localStorage.getItem(key));
+                    const canteiro = key.replace('canteiro_', '');
+                    
+                    const item = document.createElement('div');
+                    item.className = 'canteiro-item';
+                    item.innerHTML = `
+                        <div class="canteiro-info-item">
+                            <strong>Canteiro: ${dados.configuracao.canteiro}</strong><br>
+                            <small>📅 ${new Date(dados.configuracao.data).toLocaleDateString('pt-BR')} | 
+                            🧪 ${dados.configuracao.tipoTeste} | 
+                            📊 ${dados.amostras.length} amostras</small>
+                        </div>
+                        <div class="canteiro-actions">
+                            <button class="btn btn-small btn-primary" onclick="abrirCanteiro('${canteiro}')">Abrir</button>
+                            <button class="btn btn-small btn-danger" onclick="confirmarExclusao('${canteiro}')">Excluir</button>
+                        </div>
+                    `;
+                    container.appendChild(item);
+                }
+            }
+            
+            document.getElementById('saved-canteiros-list').style.display = canteirosEncontrados ? 'block' : 'none';
+        }
+
+        // ===== NAVEGAÇÃO =====
+        function mostrarCanteirosSalvos() {
+            carregarCanteirosSalvos();
+        }
+
+        function novoCanteiro() {
+            // Limpar dados
+            amostras = [];
+            configuracao = {};
+            canteiroAtual = null;
+            
+            // Limpar campos
+            document.getElementById('canteiro-num').value = '';
+            document.getElementById('data-plantio').valueAsDate = new Date();
+            document.getElementById('tipo-teste').value = '';
+            
+            // Resetar lado
+            document.querySelectorAll('.lado-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector('[data-lado="direito"]').classList.add('active');
+            ladoAtual = 'direito';
+            
+            // Mostrar painel
+            mostrarPainel('setup-panel');
+        }
+
+        function abrirCanteiro(canteiro) {
+            if (carregarDados(canteiro)) {
+                gerarMapa();
+                mostrarPainel('map-panel');
+            } else {
+                alert('Erro ao carregar canteiro!');
+            }
+        }
+
+        function voltarMenu() {
+            mostrarPainel('main-menu');
+        }
+
+        function voltarParaSetup() {
+            mostrarPainel('setup-panel');
+        }
+
+        function mostrarPainel(panelId) {
+            // Esconder todos os painéis
+            document.querySelectorAll('.main-menu, .setup-panel, .scanning-panel, .manual-entry-panel, .map-panel').forEach(panel => {
+                panel.style.display = 'none';
+            });
+            
+            // Mostrar painel específico
+            document.getElementById(panelId).style.display = 'block';
+        }
+
+        // ===== LEITURA QR =====
+        async function iniciarScan() {
+            if (!validarConfiguracao()) return;
+            
+            mostrarPainel('scanning-panel');
+            
+            try {
+                const video = document.getElementById('qr-video');
+                scanner = new QrScanner(video, result => processarQRCode(result), {
+                    highlightScanRegion: true,
+                    highlightCodeOutline: true,
+                });
+                await scanner.start();
+                document.getElementById('scan-status').textContent = 'Câmera ativa - Posicione o QR code';
+                atualizarContadorAmostras();
+            } catch (error) {
+                console.error('Erro ao inicializar scanner:', error);
+                alert('Erro ao acessar câmera. Verifique as permissões.');
+            }
+        }
+
+        function processarQRCode(result) {
+            try {
+                const url = result.data;
+                const match = url.match(/codigoamostra=(\d+)/);
+                if (!match) {
+                    alert('QR code inválido! Formato esperado não encontrado.');
+                    return;
+                }
+
+                const codigoAmostra = match[1];
+                
+                if (amostras.some(a => a.codigo === codigoAmostra)) {
+                    alert(`Amostra ${codigoAmostra} já foi lida!`);
+                    return;
+                }
+
+                const amostra = {
+                    codigo: codigoAmostra,
+                    url: url,
+                    lado: ladoAtual,
+                    posicao: amostras.filter(a => a.lado === ladoAtual).length + 1,
+                    timestamp: new Date().toISOString()
+                };
+
+                amostras.push(amostra);
+                salvarDados();
+                atualizarContadorAmostras();
+                
+                navigator.vibrate && navigator.vibrate(100);
+                
+            } catch (error) {
+                console.error('Erro ao processar QR:', error);
+                alert('Erro ao processar QR code');
+            }
+        }
+
+        function trocarLado() {
+            ladoAtual = ladoAtual === 'direito' ? 'esquerdo' : 'direito';
+            document.getElementById('current-side').textContent = ladoAtual === 'direito' ? 'Direito' : 'Esquerdo';
+        }
+
+        function finalizarScan() {
+            if (amostras.length === 0) {
+                alert('Nenhuma amostra foi lida ainda!');
+                return;
+            }
+            pararScan();
+            gerarMapa();
+        }
+
+        function pararScan() {
+            if (scanner) {
+                scanner.stop();
+                scanner = null;
+            }
+            mostrarPainel('setup-panel');
+        }
+
+        function continuarAdicionando() {
+            mostrarPainel('setup-panel');
+        }
+
+        // ===== ENTRADA MANUAL =====
+        function mostrarEntradaManual() {
+            if (!validarConfiguracao()) return;
+            
+            // Definir próxima posição sugerida
+            const proximaPosicao = amostras.filter(a => a.lado === ladoAtual).length + 1;
+            document.getElementById('manual-posicao').value = proximaPosicao;
+            document.getElementById('manual-lado').value = ladoAtual;
+            document.getElementById('manual-codigo').value = '';
+            document.getElementById('manual-tipo-remessa').value = '';
+            
+            mostrarPainel('manual-entry-panel');
+        }
+
+        function adicionarAmostraManual() {
+            const codigo = document.getElementById('manual-codigo').value.trim();
+            const tipoRemessa = document.getElementById('manual-tipo-remessa').value;
+            const lado = document.getElementById('manual-lado').value;
+            const posicao = parseInt(document.getElementById('manual-posicao').value);
+
+            if (!codigo) {
+                alert('Por favor, insira o código da amostra!');
+                return;
+            }
+
+            if (!tipoRemessa) {
+                alert('Por favor, selecione o tipo da remessa!');
+                return;
+            }
+
+            if (!posicao || posicao < 1) {
+                alert('Por favor, insira uma posição válida!');
+                return;
+            }
+
+            // Verificar se já existe amostra com mesmo código
+            if (amostras.some(a => a.codigo === codigo)) {
+                alert(`Amostra ${codigo} já foi adicionada!`);
+                return;
+            }
+
+            // Verificar se posição já está ocupada
+            if (amostras.some(a => a.lado === lado && a.posicao === posicao)) {
+                if (!confirm(`Posição ${posicao} do lado ${lado} já está ocupada. Deseja substituir?`)) {
+                    return;
+                }
+                // Remover amostra existente na posição
+                amostras = amostras.filter(a => !(a.lado === lado && a.posicao === posicao));
+            }
+
+            const amostra = {
+                codigo: codigo,
+                url: `http://softsulsistemas.com.br/?codigoamostra=${codigo}`,
+                lado: lado,
+                posicao: posicao,
+                tipoRemessa: tipoRemessa,
+                timestamp: new Date().toISOString(),
+                manual: true
+            };
+
+            amostras.push(amostra);
+            salvarDados();
+            
+            alert(`✅ Amostra adicionada com sucesso!\n\nCódigo: ${codigo}\nTipo: ${tipoRemessa}\nPosição: ${posicao} (${lado})`);
+            
+            // Limpar formulário e sugerir próxima posição
+            document.getElementById('manual-codigo').value = '';
+            document.getElementById('manual-tipo-remessa').value = '';
+            const proximaPosicao = amostras.filter(a => a.lado === lado).length + 1;
+            document.getElementById('manual-posicao').value = proximaPosicao;
+        }
+
+        // ===== GERENCIAMENTO DO MAPA =====
+        function gerarMapa() {
+            mostrarPainel('map-panel');
+            
+            document.getElementById('canteiro-title').textContent = `Mapa do Canteiro ${configuracao.canteiro}`;
+            document.getElementById('canteiro-details').innerHTML = `
+                📅 Data: ${new Date(configuracao.data).toLocaleDateString('pt-BR')} | 
+                🧪 Teste: ${configuracao.tipoTeste} | 
+                📊 Total de Amostras: ${amostras.length}
+            `;
+
+            const amostrasEsquerda = amostras.filter(a => a.lado === 'esquerdo').sort((a, b) => a.posicao - b.posicao);
+            const amostrasDireita = amostras.filter(a => a.lado === 'direito').sort((a, b) => a.posicao - b.posicao);
+            
+            const maxPosicoes = Math.max(amostrasEsquerda.length, amostrasDireita.length, 45); // 45 posições por lado = 90 total
+
+            const tbody = document.getElementById('mapa-tbody');
+            tbody.innerHTML = '';
+
+            for (let i = 0; i < maxPosicoes; i++) {
+                const row = document.createElement('tr');
+                
+                // Posição
+                const posicaoCell = document.createElement('td');
+                posicaoCell.textContent = i + 1;
+                posicaoCell.style.fontWeight = 'bold';
+                row.appendChild(posicaoCell);
+
+                // Lado Esquerdo
+                const esquerdaCell = document.createElement('td');
+                esquerdaCell.className = 'sample-cell';
+                const amostraEsquerda = amostrasEsquerda.find(a => a.posicao === i + 1);
+                if (amostraEsquerda) {
+                    esquerdaCell.innerHTML = `
+                        <strong>${amostraEsquerda.codigo}</strong>
+                        <div class="sample-info">${configuracao.tipoTeste}${amostraEsquerda.tipoRemessa ? ' | ' + amostraEsquerda.tipoRemessa : ''} | ${new Date(amostraEsquerda.timestamp).toLocaleDateString('pt-BR')}${amostraEsquerda.manual ? ' (Manual)' : ''}</div>
+                    `;
+                    esquerdaCell.style.cursor = 'pointer';
+                    // Usar closure para capturar a amostra correta
+                    (function(amostra) {
+                        esquerdaCell.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            console.log('Clique na amostra:', JSON.stringify(amostra, null, 2));
+                            editarOuRemoverAmostra(amostra);
+                        });
+                    })(amostraEsquerda);
+                } else {
+                    esquerdaCell.innerHTML = '<em style="color: #ccc;">Vazio</em>';
+                    esquerdaCell.className += ' empty';
+                    esquerdaCell.style.cursor = 'pointer';
+                    // Usar closure para capturar os valores corretos
+                    (function(lado, posicao) {
+                        esquerdaCell.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            console.log('Clique em posição vazia:', lado, posicao);
+                            adicionarAmostraNaPosicao(lado, posicao);
+                        });
+                    })('esquerdo', i + 1);
+                }
+                row.appendChild(esquerdaCell);
+
+                // Lado Direito
+                const direitaCell = document.createElement('td');
+                direitaCell.className = 'sample-cell';
+                const amostraDireita = amostrasDireita.find(a => a.posicao === i + 1);
+                if (amostraDireita) {
+                    direitaCell.innerHTML = `
+                        <strong>${amostraDireita.codigo}</strong>
+                        <div class="sample-info">${configuracao.tipoTeste}${amostraDireita.tipoRemessa ? ' | ' + amostraDireita.tipoRemessa : ''} | ${new Date(amostraDireita.timestamp).toLocaleDateString('pt-BR')}${amostraDireita.manual ? ' (Manual)' : ''}</div>
+                    `;
+                    direitaCell.style.cursor = 'pointer';
+                    // Usar closure para capturar a amostra correta
+                    (function(amostra) {
+                        direitaCell.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            console.log('Clique na amostra:', JSON.stringify(amostra, null, 2));
+                            editarOuRemoverAmostra(amostra);
+                        });
+                    })(amostraDireita);
+                } else {
+                    direitaCell.innerHTML = '<em style="color: #ccc;">Vazio</em>';
+                    direitaCell.className += ' empty';
+                    direitaCell.style.cursor = 'pointer';
+                    // Usar closure para capturar os valores corretos
+                    (function(lado, posicao) {
+                        direitaCell.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            console.log('Clique em posição vazia:', lado, posicao);
+                            adicionarAmostraNaPosicao(lado, posicao);
+                        });
+                    })('direito', i + 1);
+                }
+                row.appendChild(direitaCell);
+
+                tbody.appendChild(row);
+            }
+        }
+
+        function editarOuRemoverAmostra(amostra) {
+            console.log('Função editarOuRemoverAmostra - objeto recebido:', JSON.stringify(amostra, null, 2));
+            
+            // Verificação mais detalhada
+            if (!amostra) {
+                alert('Erro: Amostra é null ou undefined!');
+                return;
+            }
+            
+            if (typeof amostra !== 'object') {
+                alert('Erro: Amostra não é um objeto válido!');
+                return;
+            }
+            
+            if (!amostra.codigo) {
+                alert('Erro: Código da amostra não encontrado!\n\nDados recebidos: ' + JSON.stringify(amostra));
+                return;
+            }
+
+            // Criar mensagem com informações da amostra
+            const dataFormatada = new Date(amostra.timestamp).toLocaleDateString('pt-BR');
+            const info = `AMOSTRA: ${amostra.codigo}
+POSIÇÃO: ${amostra.posicao} (${amostra.lado})
+TIPO: ${amostra.tipoRemessa || 'Não definido'}
+DATA: ${dataFormatada}
+
+O que deseja fazer?`;
+            
+            // Tentar com alert primeiro para debug
+            console.log('Tentando mostrar opções para amostra:', amostra.codigo);
+            
+            // Opção 1: Editar posição
+            const opcao1 = confirm(`${info}
+
+🔷 OPÇÃO 1: EDITAR POSIÇÃO
+Clique OK para editar a posição
+Clique CANCELAR para ver próxima opção`);
+            
+            if (opcao1) {
+                console.log('Usuário escolheu: Editar posição');
+                editarPosicaoAmostra(amostra);
+                return;
+            }
+            
+            // Opção 2: Limpar posição
+            const opcao2 = confirm(`${info}
+
+🔷 OPÇÃO 2: LIMPAR POSIÇÃO
+Clique OK para limpar esta posição
+Clique CANCELAR para ver próxima opção`);
+            
+            if (opcao2) {
+                console.log('Usuário escolheu: Limpar posição');
+                limparPosicaoAmostra(amostra);
+                return;
+            }
+            
+            // Opção 3: Remover amostra
+            const opcao3 = confirm(`${info}
+
+🔷 OPÇÃO 3: REMOVER AMOSTRA
+Clique OK para remover completamente
+Clique CANCELAR para sair`);
+            
+            if (opcao3) {
+                console.log('Usuário escolheu: Remover amostra');
+                removerAmostra(amostra);
+                return;
+            }
+            
+            console.log('Usuário cancelou todas as opções ou saiu');
+        }
+
+        function editarPosicaoAmostra(amostra) {
+            console.log('Editando posição da amostra:', amostra.codigo);
+            
+            const novaPosicao = prompt(`✏️ EDITAR POSIÇÃO
+
+Amostra: ${amostra.codigo}
+Posição atual: ${amostra.posicao} (${amostra.lado})
+Tipo: ${amostra.tipoRemessa || 'Não definido'}
+
+➡️ Digite a nova posição:`, amostra.posicao);
+            
+            if (!novaPosicao) {
+                console.log('Usuário cancelou a edição de posição');
+                return;
+            }
+            
+            const posicaoNum = parseInt(novaPosicao);
+            
+            if (isNaN(posicaoNum) || posicaoNum < 1) {
+                alert('❌ Posição inválida!\n\nDigite um número maior que 0.');
+                return;
+            }
+            
+            // Verificar se posição já está ocupada
+            const ocupada = amostras.find(a => a.lado === amostra.lado && a.posicao === posicaoNum && a.codigo !== amostra.codigo);
+            if (ocupada) {
+                alert(`❌ Posição ${posicaoNum} já ocupada!\n\nAmostra: ${ocupada.codigo}`);
+                return;
+            }
+            
+            // Encontrar e atualizar a amostra
+            const index = amostras.findIndex(a => a.codigo === amostra.codigo);
+            console.log('Índice da amostra encontrado:', index);
+            
+            if (index !== -1) {
+                console.log('Atualizando posição de', amostras[index].posicao, 'para', posicaoNum);
+                amostras[index].posicao = posicaoNum;
+                salvarDados();
+                gerarMapa();
+                alert(`✅ Sucesso!\n\nAmostra ${amostra.codigo} movida para posição ${posicaoNum}`);
+            } else {
+                console.error('Amostra não encontrada no array:', amostra);
+                alert('❌ Erro: Amostra não encontrada no sistema!');
+            }
+        }
+
+        function limparPosicaoAmostra(amostra) {
+            const confirmacao = confirm(`🧹 LIMPAR POSIÇÃO\n\nAmostra: ${amostra.codigo}\nPosição: ${amostra.posicao} (${amostra.lado})\n\n⚠️ Esta ação removerá a amostra desta posição.\n\nDeseja continuar?`);
+            
+            if (confirmacao) {
+                amostras = amostras.filter(a => a.codigo !== amostra.codigo);
+                salvarDados();
+                gerarMapa();
+                alert(`✅ Posição limpa!\n\nPosição ${amostra.posicao} (${amostra.lado}) está agora disponível.`);
+            } else {
+                console.log('Usuário cancelou a limpeza da posição');
+            }
+        }
+
+        function removerAmostra(amostra) {
+            const confirmacao = confirm(`🗑️ REMOVER AMOSTRA\n\nAmostra: ${amostra.codigo}\nPosição: ${amostra.posicao} (${amostra.lado})\n\n⚠️ Esta ação removerá a amostra completamente do canteiro.\n\nDeseja continuar?`);
+            
+            if (confirmacao) {
+                amostras = amostras.filter(a => a.codigo !== amostra.codigo);
+                salvarDados();
+                gerarMapa();
+                alert(`✅ Amostra removida!\n\nAmostra ${amostra.codigo} foi removida do canteiro.`);
+            } else {
+                console.log('Usuário cancelou a remoção da amostra');
+            }
+        }
+
+        function adicionarAmostraNaPosicao(lado, posicao) {
+            console.log('Adicionando amostra na posição:', lado, posicao);
+            
+            const codigo = prompt(`Adicionar amostra na posição ${posicao} (${lado}):\n\nCódigo da amostra:`);
+            if (codigo && codigo.trim()) {
+                const codigoLimpo = codigo.trim();
+                
+                // Verificar se código já existe
+                if (amostras.some(a => a.codigo === codigoLimpo)) {
+                    alert(`Amostra ${codigoLimpo} já foi adicionada!`);
+                    return;
+                }
+                
+                // Pedir tipo da remessa
+                const tipoRemessa = prompt(`Tipo da remessa para amostra ${codigoLimpo}:\n\n1 - Beneficiamento\n2 - Tolling\n3 - Teste\n4 - Reclamação\n\nDigite o número da opção:`);
+                
+                let tipoRemessaTexto = '';
+                switch(tipoRemessa) {
+                    case '1': tipoRemessaTexto = 'Beneficiamento'; break;
+                    case '2': tipoRemessaTexto = 'Tolling'; break;
+                    case '3': tipoRemessaTexto = 'Teste'; break;
+                    case '4': tipoRemessaTexto = 'Reclamação'; break;
+                    default:
+                        alert('Tipo de remessa não selecionado. Usando "Teste" como padrão.');
+                        tipoRemessaTexto = 'Teste';
+                        break;
+                }
+                
+                const amostra = {
+                    codigo: codigoLimpo,
+                    url: `http://softsulsistemas.com.br/?codigoamostra=${codigoLimpo}`,
+                    lado: lado,
+                    posicao: posicao,
+                    tipoRemessa: tipoRemessaTexto,
+                    timestamp: new Date().toISOString(),
+                    manual: true
+                };
+                
+                amostras.push(amostra);
+                salvarDados();
+                gerarMapa();
+                alert(`✅ Amostra adicionada!\n\nCódigo: ${codigoLimpo}\nTipo: ${tipoRemessaTexto}\nPosição: ${posicao} (${lado})`);
+            }
+        }
+
+        function limparCanteiro() {
+            mostrarModal(
+                'Limpar Canteiro',
+                `Deseja realmente limpar todas as amostras do canteiro ${configuracao.canteiro}?\n\nEsta ação não pode ser desfeita!`,
+                () => {
+                    amostras = [];
+                    salvarDados();
+                    gerarMapa();
+                    alert('Canteiro limpo com sucesso!');
+                    fecharModal();
+                }
+            );
+        }
+
+        // ===== UTILITÁRIOS =====
+        function validarConfiguracao() {
+            const canteiroNum = document.getElementById('canteiro-num').value;
+            const dataPlantio = document.getElementById('data-plantio').value;
+            const tipoTeste = document.getElementById('tipo-teste').value;
+
+            if (!canteiroNum || !dataPlantio || !tipoTeste) {
+                alert('Por favor, preencha todos os campos obrigatórios!');
+                return false;
+            }
+
+            configuracao = {
+                canteiro: canteiroNum,
+                data: dataPlantio,
+                tipoTeste: tipoTeste,
+                ladoInicial: ladoAtual
+            };
+
+            return true;
+        }
+
+        function atualizarContadorAmostras() {
+            document.getElementById('sample-count').textContent = amostras.length;
+            document.getElementById('current-side').textContent = ladoAtual === 'direito' ? 'Direito' : 'Esquerdo';
+        }
+
+        function confirmarExclusao(canteiro) {
+            mostrarModal(
+                'Excluir Canteiro',
+                `Deseja realmente excluir o canteiro ${canteiro}?\n\nTodos os dados serão perdidos!`,
+                () => {
+                    localStorage.removeItem(`canteiro_${canteiro}`);
+                    carregarCanteirosSalvos();
+                    alert('Canteiro excluído com sucesso!');
+                    fecharModal();
+                }
+            );
+        }
+
+        // ===== MODAL =====
+        function mostrarModal(titulo, mensagem, callbackConfirmar) {
+            document.getElementById('modal-title').textContent = titulo;
+            document.getElementById('modal-message').textContent = mensagem;
+            document.getElementById('modal-confirm').onclick = callbackConfirmar;
+            document.getElementById('confirmModal').style.display = 'block';
+        }
+
+        function fecharModal() {
+            document.getElementById('confirmModal').style.display = 'none';
+        }
+
+        // ===== IMPORTAÇÃO/EXPORTAÇÃO =====
+        function exportarMapa() {
+            const dados = {
+                configuracao: configuracao,
+                amostras: amostras,
+                dataExportacao: new Date().toISOString(),
+                versao: '2.0'
+            };
+
+            const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Mapa_Canteiro_${configuracao.canteiro}_${configuracao.data.replace(/-/g, '')}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            alert('Mapa exportado em JSON com sucesso!');
+        }
+
+        async function exportarPDF() {
+            try {
+                // Verificar se as bibliotecas estão carregadas
+                if (typeof window.jspdf === 'undefined') {
+                    alert('Biblioteca PDF não carregada. Tente recarregar a página.');
+                    return;
+                }
+
+                // Mostrar mensagem de carregamento
+                const btnPDF = event.target;
+                const textoOriginal = btnPDF.textContent;
+                btnPDF.textContent = '⏳ Gerando PDF...';
+                btnPDF.disabled = true;
+
+                // Aguardar um pouco para a interface atualizar
+                await new Promise(resolve => setTimeout(resolve, 100));
+
+                // Criar versão simplificada para PDF
+                const dadosPDF = criarDadosPDF();
+                
+                // Criar PDF
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                
+                // Configurações
+                const margem = 20;
+                const larguraPagina = 210 - (margem * 2); // A4 width - margens
+                let yPosition = margem;
+
+                // Título
+                pdf.setFontSize(18);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text(`Mapa do Canteiro ${configuracao.canteiro}`, margem, yPosition);
+                yPosition += 15;
+
+                // Informações
+                pdf.setFontSize(12);
+                pdf.setFont('helvetica', 'normal');
+                pdf.text(`Data: ${new Date(configuracao.data).toLocaleDateString('pt-BR')}`, margem, yPosition);
+                pdf.text(`Teste: ${configuracao.tipoTeste}`, margem + 60, yPosition);
+                pdf.text(`Amostras: ${amostras.length}`, margem + 120, yPosition);
+                yPosition += 10;
+
+                pdf.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, margem, yPosition);
+                yPosition += 20;
+
+                // Tabela
+                const colunaLargura = larguraPagina / 3;
+                const linhaAltura = 10;
+
+                // Cabeçalho da tabela
+                pdf.setFillColor(240, 240, 240);
+                pdf.rect(margem, yPosition, colunaLargura, linhaAltura, 'F');
+                pdf.rect(margem + colunaLargura, yPosition, colunaLargura, linhaAltura, 'F');
+                pdf.rect(margem + (colunaLargura * 2), yPosition, colunaLargura, linhaAltura, 'F');
+
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('Posição', margem + 5, yPosition + 7);
+                pdf.text('Lado Esquerdo', margem + colunaLargura + 5, yPosition + 7);
+                pdf.text('Lado Direito', margem + (colunaLargura * 2) + 5, yPosition + 7);
+                yPosition += linhaAltura;
+
+                // Dados da tabela
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(10);
+
+                const amostrasEsquerda = amostras.filter(a => a.lado === 'esquerdo').sort((a, b) => a.posicao - b.posicao);
+                const amostrasDireita = amostras.filter(a => a.lado === 'direito').sort((a, b) => a.posicao - b.posicao);
+                const maxPosicoes = Math.max(amostrasEsquerda.length, amostrasDireita.length, 44);
+
+                for (let i = 0; i < maxPosicoes; i++) {
+                    // Verificar se precisa de nova página
+                    if (yPosition > 260) {
+                        pdf.addPage();
+                        yPosition = margem;
+                    }
+
+                    const posicao = i + 1;
+                    const amostraEsq = amostrasEsquerda.find(a => a.posicao === posicao);
+                    const amostraDir = amostrasDireita.find(a => a.posicao === posicao);
+
+                    // Bordas das células
+                    pdf.rect(margem, yPosition, colunaLargura, linhaAltura);
+                    pdf.rect(margem + colunaLargura, yPosition, colunaLargura, linhaAltura);
+                    pdf.rect(margem + (colunaLargura * 2), yPosition, colunaLargura, linhaAltura);
+
+                    // Conteúdo das células
+                    pdf.text(posicao.toString(), margem + 5, yPosition + 7);
+                    
+                    if (amostraEsq) {
+                        pdf.text(amostraEsq.codigo, margem + colunaLargura + 5, yPosition + 7);
+                    } else {
+                        pdf.setTextColor(128, 128, 128);
+                        pdf.text('Vazio', margem + colunaLargura + 5, yPosition + 7);
+                        pdf.setTextColor(0, 0, 0);
+                    }
+
+                    if (amostraDir) {
+                        pdf.text(amostraDir.codigo, margem + (colunaLargura * 2) + 5, yPosition + 7);
+                    } else {
+                        pdf.setTextColor(128, 128, 128);
+                        pdf.text('Vazio', margem + (colunaLargura * 2) + 5, yPosition + 7);
+                        pdf.setTextColor(0, 0, 0);
+                    }
+
+                    yPosition += linhaAltura;
+                }
+
+                // Salvar PDF
+                const nomeArquivo = `Mapa_Canteiro_${configuracao.canteiro}_${configuracao.data.replace(/-/g, '')}.pdf`;
+                pdf.save(nomeArquivo);
+
+                // Restaurar botão
+                btnPDF.textContent = textoOriginal;
+                btnPDF.disabled = false;
+                
+                alert('PDF gerado com sucesso!');
+                
+            } catch (error) {
+                console.error('Erro ao gerar PDF:', error);
+                
+                // Restaurar botão em caso de erro
+                if (event && event.target) {
+                    event.target.textContent = '📑 Exportar PDF';
+                    event.target.disabled = false;
+                }
+                
+                alert('Erro ao gerar PDF: ' + error.message);
+            }
+        }
+
+        function criarDadosPDF() {
+            return {
+                configuracao: configuracao,
+                amostras: amostras,
+                dataGeracao: new Date().toISOString()
+            };
+        }
+
+        function importarDados() {
+            document.getElementById('import-input').click();
+        }
+
+        function processarImportacao(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const dados = JSON.parse(e.target.result);
+                    
+                    if (!dados.configuracao || !dados.amostras) {
+                        alert('Arquivo inválido! Formato não reconhecido.');
+                        return;
+                    }
+
+                    // Verificar se canteiro já existe
+                    const canteiroExiste = localStorage.getItem(`canteiro_${dados.configuracao.canteiro}`);
+                    if (canteiroExiste) {
+                        if (!confirm(`Canteiro ${dados.configuracao.canteiro} já existe. Deseja sobrescrever?`)) {
+                            return;
+                        }
+                    }
+
+                    // Importar dados
+                    configuracao = dados.configuracao;
+                    amostras = dados.amostras;
+                    
+                    salvarDados();
+                    carregarCanteirosSalvos();
+                    
+                    alert(`Canteiro ${configuracao.canteiro} importado com sucesso!\n${amostras.length} amostras carregadas.`);
+                    
+                } catch (error) {
+                    console.error('Erro ao importar:', error);
+                    alert('Erro ao processar arquivo. Verifique se é um arquivo válido.');
+                }
+            };
+            
+            reader.readAsText(file);
+            event.target.value = ''; // Limpar input
+        }
+
+        // ===== EVENTOS GLOBAIS =====
+        window.onclick = function(event) {
+            const modal = document.getElementById('confirmModal');
+            if (event.target === modal) {
+                fecharModal();
+            }
+        }
+    </script>
+</body>
+</html>
